@@ -157,38 +157,39 @@ days = st.slider("Days to forecast", 1, 30, 7)
 model_choice = st.selectbox("Choose model", ["ARIMA", "SARIMA", "Prophet", "LSTM"])
 
 if st.button("Predict Future"):
-    if model_choice == "ARIMA":
-        try:
-            future_pred = arima_result.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
-            st.line_chart(future_pred)
-        except Exception as e:
-            st.error(f"ARIMA prediction error: {e}")
-    elif model_choice == "SARIMA":
-        try:
-            future_pred = sarima_fit.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
-            st.line_chart(future_pred)
-        except Exception as e:
-            st.error(f"SARIMA prediction error: {e}")
-    elif model_choice == "Prophet":
-        try:
-            future_df = model_prophet.make_future_dataframe(periods=days, freq='B')
-            future_forecast = model_prophet.predict(future_df)
-            future_series = future_forecast.set_index("ds")["yhat"][-days:]
-            st.line_chart(future_series)
-        except Exception as e:
-            st.error(f"Prophet prediction error: {e}")
-    elif model_choice == "LSTM":
-        try:
-            last_seq = scaled_data[-seq_len:]
-            input_seq = last_seq.reshape(1, seq_len, 1)
-            future = []
-            for _ in range(days):
-                pred = model_lstm.predict(input_seq)[0][0]
-                future.append(pred)
-                input_seq = np.append(input_seq[:, 1:, :], [[[pred]]], axis=1)
-            future_unscaled = scaler.inverse_transform(
-                np.concatenate([np.array(future).reshape(-1, 1), np.zeros((days, scaled_data.shape[1]-1))], axis=1)
-            )[:, 0]
-            st.line_chart(pd.Series(future_unscaled))
-        except Exception as e:
-            st.error(f"LSTM prediction error: {e}")
+    with st.spinner('Forecasting...'):
+        if model_choice == "ARIMA":
+            try:
+                future_pred = arima_result.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
+                st.line_chart(future_pred)
+            except Exception as e:
+                st.error(f"ARIMA prediction error: {e}")
+        elif model_choice == "SARIMA":
+            try:
+                future_pred = sarima_fit.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
+                st.line_chart(future_pred)
+            except Exception as e:
+                st.error(f"SARIMA prediction error: {e}")
+        elif model_choice == "Prophet":
+            try:
+                future_df = model_prophet.make_future_dataframe(periods=days, freq='B')
+                future_forecast = model_prophet.predict(future_df)
+                future_series = future_forecast.set_index("ds")["yhat"][-days:]
+                st.line_chart(future_series)
+            except Exception as e:
+                st.error(f"Prophet prediction error: {e}")
+        elif model_choice == "LSTM":
+            try:
+                last_seq = scaled_data[-seq_len:]
+                input_seq = last_seq.reshape(1, seq_len, 1)
+                future = []
+                for _ in range(days):
+                    pred = model_lstm.predict(input_seq)[0][0]
+                    future.append(pred)
+                    input_seq = np.append(input_seq[:, 1:, :], [[[pred]]], axis=1)
+                future_unscaled = scaler.inverse_transform(
+                    np.concatenate([np.array(future).reshape(-1, 1), np.zeros((days, scaled_data.shape[1]-1))], axis=1)
+                )[:, 0]
+                st.line_chart(pd.Series(future_unscaled))
+            except Exception as e:
+                st.error(f"LSTM prediction error: {e}")
