@@ -4,7 +4,5 @@ pandas
 numpy
 matplotlib
 scikit-learn
-statsmodels
-prophet
 tensorflow-cpu==2.16.1
 plotly
