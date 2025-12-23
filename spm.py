@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 import yfinance as yf
 import datetime as dt
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 from statsmodels.tsa.arima.model import ARIMA
 from statsmodels.tsa.statespace.sarimax import SARIMAX
 from prophet import Prophet
@@ -141,15 +141,14 @@ st.dataframe(metrics_df)
 
 # --- Plot ---
 st.subheader("📈 Forecast vs Actual Comparison")
-fig, ax = plt.subplots(figsize=(10, 5))
-ax.plot(test.index, test["Close"].values, label="Actual", color='black')
-ax.plot(test.index, arima_pred, label="ARIMA")
-ax.plot(test.index, sarima_pred, label="SARIMA")
-ax.plot(prophet_dates, prophet_pred_business, label="Prophet") 
-ax.plot(test.index[-len(lstm_pred):], lstm_pred, label="LSTM")
-ax.set_title("Actual vs Predicted Close Prices")
-ax.legend()
-st.pyplot(fig)
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=test.index, y=test["Close"], mode='lines', name='Actual', line=dict(color='black')))
+fig.add_trace(go.Scatter(x=test.index, y=arima_pred, mode='lines', name='ARIMA'))
+fig.add_trace(go.Scatter(x=test.index, y=sarima_pred, mode='lines', name='SARIMA'))
+fig.add_trace(go.Scatter(x=prophet_dates, y=prophet_pred_business, mode='lines', name='Prophet'))
+fig.add_trace(go.Scatter(x=test.index[-len(lstm_pred):], y=lstm_pred, mode='lines', name='LSTM'))
+fig.update_layout(title="Actual vs Predicted Close Prices", xaxis_title="Date", yaxis_title="Price")
+st.plotly_chart(fig)
 
 # --- Forecast Future ---
 st.subheader("Forecast Future Prices")
@@ -157,16 +156,21 @@ days = st.slider("Days to forecast", 1, 30, 7)
 model_choice = st.selectbox("Choose model", ["ARIMA", "SARIMA", "Prophet", "LSTM"])
 
 if st.button("Predict Future"):
+    future_fig = go.Figure()
     if model_choice == "ARIMA":
         try:
             future_pred = arima_result.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
-            st.line_chart(future_pred)
+            future_fig.add_trace(go.Scatter(x=future_pred.index, y=future_pred, mode='lines', name='ARIMA Forecast'))
+            future_fig.update_layout(title="ARIMA Future Forecast", xaxis_title="Date", yaxis_title="Price")
+            st.plotly_chart(future_fig)
         except Exception as e:
             st.error(f"ARIMA prediction error: {e}")
     elif model_choice == "SARIMA":
         try:
             future_pred = sarima_fit.predict(start=len(df_model), end=len(df_model)+days-1, typ="levels")
-            st.line_chart(future_pred)
+            future_fig.add_trace(go.Scatter(x=future_pred.index, y=future_pred, mode='lines', name='SARIMA Forecast'))
+            future_fig.update_layout(title="SARIMA Future Forecast", xaxis_title="Date", yaxis_title="Price")
+            st.plotly_chart(future_fig)
         except Exception as e:
             st.error(f"SARIMA prediction error: {e}")
     elif model_choice == "Prophet":
@@ -174,7 +178,9 @@ if st.button("Predict Future"):
             future_df = model_prophet.make_future_dataframe(periods=days, freq='B')
             future_forecast = model_prophet.predict(future_df)
             future_series = future_forecast.set_index("ds")["yhat"][-days:]
-            st.line_chart(future_series)
+            future_fig.add_trace(go.Scatter(x=future_series.index, y=future_series, mode='lines', name='Prophet Forecast'))
+            future_fig.update_layout(title="Prophet Future Forecast", xaxis_title="Date", yaxis_title="Price")
+            st.plotly_chart(future_fig)
         except Exception as e:
             st.error(f"Prophet prediction error: {e}")
     elif model_choice == "LSTM":
@@ -189,6 +195,9 @@ if st.button("Predict Future"):
             future_unscaled = scaler.inverse_transform(
                 np.concatenate([np.array(future).reshape(-1, 1), np.zeros((days, scaled_data.shape[1]-1))], axis=1)
             )[:, 0]
-            st.line_chart(pd.Series(future_unscaled))
+            future_dates = pd.date_range(start=df.iloc[-1]["Date"] + pd.Timedelta(days=1), periods=days)
+            future_fig.add_trace(go.Scatter(x=future_dates, y=future_unscaled, mode='lines', name='LSTM Forecast'))
+            future_fig.update_layout(title="LSTM Future Forecast", xaxis_title="Date", yaxis_title="Price")
+            st.plotly_chart(future_fig)
         except Exception as e:
             st.error(f"LSTM prediction error: {e}")
